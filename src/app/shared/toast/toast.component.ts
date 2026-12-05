@@ -15,6 +15,10 @@ export class ToastComponent {
     this.toastService.removeToast(id);
   }
 
+  performAction(id: number): void {
+    this.toastService.performAction(id);
+  }
+
   getIcon(type: Toast['type']): string {
     switch (type) {
       case 'success':

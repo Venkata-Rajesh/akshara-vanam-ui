@@ -123,6 +123,12 @@
       [class.active]="quote().userReaction === 'like'"
       [class.like]="quote().userReaction === 'like'"
       [attr.aria-pressed]="quote().userReaction === 'like'"
+      [attr.aria-label]="
+        (isAuthenticated() ? 'Like quote' : 'Sign in to like quote') +
+        ', ' +
+        (quote().likesCount || 0) +
+        ' likes'
+      "
       [title]="isAuthenticated() ? 'Like quote' : 'Sign in to react'"
       (click)="onReactionClick($event, 'like')"
     >
@@ -134,6 +140,12 @@
       [class.active]="quote().userReaction === 'dislike'"
       [class.dislike]="quote().userReaction === 'dislike'"
       [attr.aria-pressed]="quote().userReaction === 'dislike'"
+      [attr.aria-label]="
+        (isAuthenticated() ? 'Dislike quote' : 'Sign in to dislike quote') +
+        ', ' +
+        (quote().dislikesCount || 0) +
+        ' dislikes'
+      "
       [title]="isAuthenticated() ? 'Dislike quote' : 'Sign in to react'"
       (click)="onReactionClick($event, 'dislike')"
     >

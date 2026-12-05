@@ -2,6 +2,11 @@ import { Component, input, output, signal } from '@angular/core';
 import { Quote, QuoteReaction } from '../../../../core/models/quote.model';
 import { authorAvatarColor, authorInitial } from '../../../../core/utils/author-initial';
 
+export interface QuoteDeleteRequest {
+  quote: Quote;
+  trigger: HTMLElement | null;
+}
+
 @Component({
   selector: 'app-quote-card',
   templateUrl: './quote-card.component.html',
@@ -13,7 +18,7 @@ export class QuoteCardComponent {
   readonly selectQuote = output<Quote>();
   readonly copyQuote = output<Quote>();
   readonly editQuote = output<Quote>();
-  readonly deleteQuote = output<Quote>();
+  readonly deleteQuote = output<QuoteDeleteRequest>();
   readonly reactionChange = output<QuoteReaction | null>();
   readonly isAuthenticated = input(false);
   readonly showManagementActions = input(false);
@@ -52,7 +57,10 @@ export class QuoteCardComponent {
 
   onDeleteClick(event: MouseEvent): void {
     event.stopPropagation();
-    this.deleteQuote.emit(this.quote());
+    this.deleteQuote.emit({
+      quote: this.quote(),
+      trigger: event.currentTarget instanceof HTMLElement ? event.currentTarget : null,
+    });
   }
 
   onReactionClick(event: MouseEvent, reaction: QuoteReaction): void {

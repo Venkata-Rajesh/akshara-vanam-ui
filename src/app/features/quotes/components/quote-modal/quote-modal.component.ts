@@ -62,13 +62,16 @@ export class QuoteModalComponent {
   readonly isLoadingComments = signal(false);
   readonly isPostingComment = signal(false);
   readonly isSavingComment = signal(false);
+  readonly pendingCommentDeletion = signal<QuoteComment | null>(null);
   readonly showHiddenComments = signal(false);
+  readonly hasHiddenComments = signal(false);
   readonly editingCommentId = signal<string | null>(null);
   readonly commentEditDraft = signal('');
   readonly commentInputFocused = signal(false);
   private readonly transliterator = new TeluguEditorEngine();
   private commentComposition: { roman: string; start: number; end: number } | null = null;
   private previousFocus: HTMLElement | null = null;
+  private deleteCommentReturnFocus: HTMLElement | null = null;
   private metadataComposition: {
     field: 'title' | 'author' | 'tags';
     roman: string;
@@ -121,11 +124,18 @@ export class QuoteModalComponent {
           transliterationMode: quote.transliterationMode || 'native',
         });
         if (!this.editorMode()) {
+          this.showHiddenComments.set(false);
+          this.hasHiddenComments.set(false);
           this.commentLanguage.set(quote.language || 'english');
           this.loadComments(quote._id);
+          if (this.currentUser()?.role === 'admin') {
+            this.loadHiddenCommentsAvailability(quote._id);
+          }
         }
       } else if (this.editorMode()) {
         this.comments.set([]);
+        this.showHiddenComments.set(false);
+        this.hasHiddenComments.set(false);
         this.editorData.set({
           title: '',
           content: '',
@@ -157,6 +167,8 @@ export class QuoteModalComponent {
   }
 
   onClose(): void {
+    this.pendingCommentDeletion.set(null);
+    this.deleteCommentReturnFocus = null;
     this.closeModal.emit();
   }
 
@@ -169,6 +181,10 @@ export class QuoteModalComponent {
   onDialogKeydown(event: KeyboardEvent): void {
     if (event.key === 'Escape') {
       event.preventDefault();
+      if (this.pendingCommentDeletion()) {
+        this.cancelDeleteComment();
+        return;
+      }
       this.onClose();
       return;
     }
@@ -178,7 +194,10 @@ export class QuoteModalComponent {
     const dialog = this.dialogRoot()?.nativeElement;
     if (!dialog) return;
 
-    const focusableElements = dialog.querySelectorAll<HTMLElement>(
+    const focusScope = this.pendingCommentDeletion()
+      ? (dialog.querySelector<HTMLElement>('.delete-confirm-dialog') ?? dialog)
+      : dialog;
+    const focusableElements = focusScope.querySelectorAll<HTMLElement>(
       'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled])',
     );
     const first = focusableElements.item(0);
@@ -515,13 +534,57 @@ export class QuoteModalComponent {
     });
   }
 
-  deleteComment(comment: QuoteComment): void {
+  deleteComment(comment: QuoteComment, event: MouseEvent): void {
+    if (!this.quote()) return;
+    this.deleteCommentReturnFocus =
+      event.currentTarget instanceof HTMLElement ? event.currentTarget : null;
+    this.pendingCommentDeletion.set(comment);
+    queueMicrotask(() =>
+      this.dialogRoot()?.nativeElement
+        .querySelector<HTMLElement>('.delete-confirm-cancel')
+        ?.focus(),
+    );
+  }
+
+  cancelDeleteComment(): void {
+    this.pendingCommentDeletion.set(null);
+    const returnFocus = this.deleteCommentReturnFocus;
+    this.deleteCommentReturnFocus = null;
+    if (returnFocus?.isConnected) queueMicrotask(() => returnFocus.focus());
+  }
+
+  confirmDeleteComment(): void {
+    const comment = this.pendingCommentDeletion();
     const quote = this.quote();
-    if (!quote || !confirm('Delete this comment?')) return;
+    if (!comment || !quote) {
+      this.cancelDeleteComment();
+      return;
+    }
+
+    this.pendingCommentDeletion.set(null);
+    this.deleteCommentReturnFocus = null;
+    this.focusCommentsHeading();
     this.apiService.deleteComment(quote._id, comment._id).subscribe({
-      next: () => this.comments.update((items) => items.filter((item) => item._id !== comment._id)),
-      error: (error) => this.toast.error(error.message || 'Unable to delete comment.'),
+      next: () => {
+        this.comments.update((items) => items.filter((item) => item._id !== comment._id));
+        if (this.showHiddenComments() && this.comments().length === 0) {
+          this.hasHiddenComments.set(false);
+          this.showHiddenComments.set(false);
+          this.loadComments(quote._id);
+        }
+        this.focusCommentsHeading();
+      },
+      error: (error) => {
+        this.toast.error(error.message || 'Unable to delete comment.');
+        this.focusCommentsHeading();
+      },
     });
+  }
+
+  private focusCommentsHeading(): void {
+    queueMicrotask(() =>
+      this.dialogRoot()?.nativeElement.querySelector<HTMLElement>('#comments-heading')?.focus(),
+    );
   }
 
   toggleHiddenComments(): void {
@@ -535,7 +598,10 @@ export class QuoteModalComponent {
     const quote = this.quote();
     if (!quote) return;
     this.apiService.moderateComment(quote._id, comment._id, status).subscribe({
-      next: () => this.loadComments(quote._id, this.showHiddenComments() ? 'hidden' : 'visible'),
+      next: () => {
+        if (status === 'hidden') this.hasHiddenComments.set(true);
+        this.loadComments(quote._id, this.showHiddenComments() ? 'hidden' : 'visible');
+      },
       error: (error) => this.toast.error(error.message || 'Unable to hide comment.'),
     });
   }
@@ -584,8 +650,23 @@ export class QuoteModalComponent {
       next: (result) => {
         this.comments.set(result.comments);
         this.isLoadingComments.set(false);
+        if (status === 'hidden') {
+          this.hasHiddenComments.set(result.comments.length > 0);
+          if (result.comments.length === 0) {
+            this.showHiddenComments.set(false);
+            this.loadComments(quoteId);
+          }
+        }
       },
       error: () => this.isLoadingComments.set(false),
+    });
+  }
+
+  private loadHiddenCommentsAvailability(quoteId: string): void {
+    this.apiService.getComments(quoteId, 1, 'hidden').subscribe({
+      next: (result) => this.hasHiddenComments.set(result.comments.length > 0),
+      error: (error) =>
+        this.toast.error(error.message || 'Unable to check for hidden comments.'),
     });
   }
 

@@ -44,4 +44,21 @@ describe('QuoteCardComponent keyboard interaction', () => {
 
     expect(selectedQuotes).toEqual([]);
   });
+
+  it('emits the delete trigger with the quote so focus can be restored after cancel', () => {
+    const fixture = TestBed.createComponent(QuoteCardComponent);
+    fixture.componentRef.setInput('quote', quote);
+    fixture.componentRef.setInput('showManagementActions', true);
+    fixture.detectChanges();
+
+    const requests: { quote: Quote; trigger: HTMLElement | null }[] = [];
+    fixture.componentInstance.deleteQuote.subscribe((request) => requests.push(request));
+    const deleteButton = fixture.nativeElement.querySelector(
+      '.action-icon-btn.danger',
+    ) as HTMLButtonElement;
+
+    deleteButton.click();
+
+    expect(requests).toEqual([{ quote, trigger: deleteButton }]);
+  });
 });
