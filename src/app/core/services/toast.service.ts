@@ -1,5 +1,5 @@
 import { signal, Service } from '@angular/core';
-import { Toast, ToastType } from '../models/toast.model';
+import { Toast, ToastAction, ToastType } from '../models/toast.model';
 
 @Service()
 export class ToastService {
@@ -9,18 +9,25 @@ export class ToastService {
   private counter = 0;
   private readonly activeTimers = new Map<number, any>();
 
-  showMessage(message: string, type: ToastType = 'info', duration: number = 3500): void {
+  showMessage(
+    message: string,
+    type: ToastType = 'info',
+    duration: number = 3500,
+    action?: ToastAction,
+  ): number {
     const id = ++this.counter;
-    const toast: Toast = { id, message, type, duration };
+    const toast: Toast = { id, message, type, duration, action };
 
     this._toasts.update((existing) => [...existing, toast]);
 
     if (duration > 0) {
       const timer = setTimeout(() => {
         this.removeToast(id);
+        action?.onExpire();
       }, duration);
       this.activeTimers.set(id, timer);
     }
+    return id;
   }
 
   success(message: string, duration?: number): void {
@@ -39,6 +46,13 @@ export class ToastService {
     this.showMessage(message, 'warning', duration);
   }
 
+  performAction(id: number): void {
+    const toast = this._toasts().find((item) => item.id === id);
+    if (!toast?.action) return;
+    this.removeToast(id);
+    toast.action.onAction();
+  }
+
   removeToast(id: number): void {
     const timer = this.activeTimers.get(id);
     if (timer) {
@@ -49,8 +63,12 @@ export class ToastService {
   }
 
   clearAll(): void {
+    const expirationActions = this._toasts()
+      .map((toast) => toast.action?.onExpire)
+      .filter((action): action is () => void => action !== undefined);
     this.activeTimers.forEach((timer) => clearTimeout(timer));
     this.activeTimers.clear();
     this._toasts.set([]);
+    expirationActions.forEach((action) => action());
   }
 }

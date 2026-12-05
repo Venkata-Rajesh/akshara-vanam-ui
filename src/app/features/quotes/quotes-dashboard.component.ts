@@ -1,5 +1,14 @@
 import { DecimalPipe } from '@angular/common';
-import { Component, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
+import {
+  Component,
+  ElementRef,
+  OnDestroy,
+  OnInit,
+  computed,
+  inject,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { AuthService } from '../../core/auth/auth.service';
 import { ApiService, QuoteInput } from '../../core/services/api.service';
@@ -10,6 +19,15 @@ import { PoetryLanguage, Quote, QuoteReaction, QuoteStatus } from '../../core/mo
 import { QuoteCardComponent } from './components/quote-card/quote-card.component';
 import { QuoteModalComponent } from './components/quote-modal/quote-modal.component';
 import { forkJoin } from 'rxjs';
+
+const QUOTE_DELETE_UNDO_DURATION_MS = 6000;
+
+interface PendingQuoteDeletion {
+  quote: Quote;
+  index: number;
+  toastId: number;
+  committing: boolean;
+}
 
 @Component({
   selector: 'app-quotes-dashboard',
@@ -96,6 +114,11 @@ export class QuotesDashboardComponent implements OnDestroy, OnInit {
   readonly isEditorOpen = signal(false);
   readonly isSaving = signal(false);
   readonly isRestoringAll = signal(false);
+  readonly pendingQuoteDeletion = signal<Quote | null>(null);
+  readonly deleteQuoteDialog = viewChild<ElementRef<HTMLElement>>('deleteQuoteDialog');
+  private readonly pendingQuoteDeletions = new Map<string, PendingQuoteDeletion>();
+  private deleteQuoteReturnFocus: HTMLElement | null = null;
+  private isDestroyed = false;
 
   updateSearchQuery(event: Event): void {
     this.searchQuery.set((event.target as HTMLInputElement).value);
@@ -174,6 +197,11 @@ export class QuotesDashboardComponent implements OnDestroy, OnInit {
 
   ngOnDestroy(): void {
     if (this.voiceRotationTimer) clearInterval(this.voiceRotationTimer);
+    this.isDestroyed = true;
+    for (const pending of this.pendingQuoteDeletions.values()) {
+      this.toast.removeToast(pending.toastId);
+      this.commitQuoteDeletion(pending.quote._id);
+    }
   }
 
   toggleTheme(event?: MouseEvent): void {
@@ -209,13 +237,63 @@ export class QuotesDashboardComponent implements OnDestroy, OnInit {
     this.isLoading.set(true);
     this.apiService.getQuotes().subscribe({
       next: (data) => {
-        this.quotes.set(data);
+        this.quotes.set(data.filter((quote) => !this.pendingQuoteDeletions.has(quote._id)));
         this.isLoading.set(false);
       },
       error: () => {
         this.isLoading.set(false);
         this.toast.error('Failed to load quotes. Please try again.');
       },
+    });
+  }
+
+  private undoQuoteDeletion(id: string): void {
+    const pending = this.pendingQuoteDeletions.get(id);
+    if (!pending || pending.committing) return;
+
+    this.pendingQuoteDeletions.delete(id);
+    this.restoreQuote(pending);
+    this.focusQuoteCard(pending.index);
+    this.toast.success('Quote restored.');
+  }
+
+  private commitQuoteDeletion(id: string): void {
+    const pending = this.pendingQuoteDeletions.get(id);
+    if (!pending || pending.committing) return;
+    pending.committing = true;
+
+    this.apiService.deleteQuote(id).subscribe({
+      next: () => this.pendingQuoteDeletions.delete(id),
+      error: (error) => {
+        this.pendingQuoteDeletions.delete(id);
+        this.restoreQuote(pending);
+        this.toast.error(error.message || 'Unable to delete quote.');
+      },
+    });
+  }
+
+  private restoreQuote(pending: PendingQuoteDeletion): void {
+    if (this.isDestroyed || (this.showLikedQuotes() && pending.quote.userReaction !== 'like')) {
+      return;
+    }
+
+    this.quotes.update((quotes) => {
+      if (quotes.some((quote) => quote._id === pending.quote._id)) return quotes;
+      const index = Math.min(pending.index, quotes.length);
+      return [...quotes.slice(0, index), pending.quote, ...quotes.slice(index)];
+    });
+  }
+
+  private focusQuoteCard(index: number): void {
+    queueMicrotask(() => {
+      const cards = document.querySelectorAll<HTMLElement>(
+        '.quotes-container article.quote-card',
+      );
+      const target =
+        cards.item(Math.min(index, cards.length - 1)) ??
+        cards.item(cards.length - 1) ??
+        document.querySelector<HTMLElement>('.empty-state .reset-btn');
+      target?.focus();
     });
   }
 
@@ -322,15 +400,81 @@ export class QuotesDashboardComponent implements OnDestroy, OnInit {
     });
   }
 
-  deleteQuote(quote: Quote): void {
-    if (!confirm(`Delete the quote by ${quote.author}?`)) return;
-    this.apiService.deleteQuote(quote._id).subscribe({
-      next: () => {
-        this.quotes.update((quotes) => quotes.filter((item) => item._id !== quote._id));
-        this.toast.success('Quote deleted successfully.');
+  deleteQuote(quote: Quote, trigger: HTMLElement | null): void {
+    this.deleteQuoteReturnFocus = trigger;
+    this.pendingQuoteDeletion.set(quote);
+    queueMicrotask(() =>
+      this.deleteQuoteDialog()?.nativeElement
+        .querySelector<HTMLElement>('.delete-confirm-cancel')
+        ?.focus(),
+    );
+  }
+
+  cancelQuoteDeletion(): void {
+    this.pendingQuoteDeletion.set(null);
+    const returnFocus = this.deleteQuoteReturnFocus;
+    this.deleteQuoteReturnFocus = null;
+    if (returnFocus?.isConnected) queueMicrotask(() => returnFocus.focus());
+  }
+
+  confirmQuoteDeletion(): void {
+    const quote = this.pendingQuoteDeletion();
+    if (!quote) return;
+
+    const currentQuotes = this.quotes();
+    const index = currentQuotes.findIndex((item) => item._id === quote._id);
+    const pending: PendingQuoteDeletion = {
+      quote,
+      index: index < 0 ? currentQuotes.length : index,
+      toastId: 0,
+      committing: false,
+    };
+    this.pendingQuoteDeletions.set(quote._id, pending);
+    this.pendingQuoteDeletion.set(null);
+    this.deleteQuoteReturnFocus = null;
+    this.quotes.update((items) => items.filter((item) => item._id !== quote._id));
+    this.focusQuoteCard(pending.index);
+
+    pending.toastId = this.toast.showMessage(
+      `Deleted the quote by ${quote.author}.`,
+      'info',
+      QUOTE_DELETE_UNDO_DURATION_MS,
+      {
+        label: 'Undo',
+        onAction: () => this.undoQuoteDeletion(quote._id),
+        onExpire: () => this.commitQuoteDeletion(quote._id),
       },
-      error: (error) => this.toast.error(error.message || 'Unable to delete quote.'),
-    });
+    );
+  }
+
+  onQuoteDeleteDialogClick(event: MouseEvent): void {
+    if (event.target === event.currentTarget) this.cancelQuoteDeletion();
+  }
+
+  onQuoteDeleteDialogKeydown(event: KeyboardEvent): void {
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      this.cancelQuoteDeletion();
+      return;
+    }
+    if (event.key !== 'Tab') return;
+
+    const dialog = this.deleteQuoteDialog()?.nativeElement;
+    if (!dialog) return;
+    const focusableElements = dialog.querySelectorAll<HTMLElement>(
+      'button:not([disabled]), a[href], input:not([disabled]), select:not([disabled]), textarea:not([disabled])',
+    );
+    const first = focusableElements.item(0);
+    const last = focusableElements.item(focusableElements.length - 1);
+    if (!first || !last) return;
+
+    if (event.shiftKey && document.activeElement === first) {
+      event.preventDefault();
+      last.focus();
+    } else if (!event.shiftKey && document.activeElement === last) {
+      event.preventDefault();
+      first.focus();
+    }
   }
 
   canManageQuote(quote: Quote): boolean {
@@ -432,7 +576,9 @@ export class QuotesDashboardComponent implements OnDestroy, OnInit {
     this.isLoading.set(true);
     this.apiService.getLikedQuotes().subscribe({
       next: (quotes) => {
-        this.quotes.set(quotes);
+        this.quotes.set(
+          quotes.filter((quote) => !this.pendingQuoteDeletions.has(quote._id)),
+        );
         this.isLoading.set(false);
       },
       error: (error) => {

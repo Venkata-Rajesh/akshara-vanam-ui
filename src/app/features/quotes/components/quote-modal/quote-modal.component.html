@@ -18,7 +18,19 @@
       (submit)="onSave($event)"
     >
       <button type="button" class="close-btn" (click)="onClose()" aria-label="Close dialog">
-        &times;
+        <svg
+          width="20"
+          height="20"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-linecap="round"
+          stroke-width="2"
+          aria-hidden="true"
+          focusable="false"
+        >
+          <path d="m18 6-12 12M6 6l12 12"></path>
+        </svg>
       </button>
 
       <h2 id="editor-title" class="modal-title">{{ quote() ? 'Edit poem' : 'Write a new poem' }}</h2>
@@ -95,6 +107,9 @@
           <app-markdown-editor
             [textareaId]="'quote-content'"
             [formField]="editorForm.content"
+            [attr.aria-invalid]="
+              editorForm.content().touched() && editorForm.content().invalid()
+            "
             [language]="editorData().language === 'telugu' ? 'telugu' : 'english'"
             (languageChange)="setFormLanguage($event)"
           ></app-markdown-editor>
@@ -112,6 +127,7 @@
               type="text"
               [attr.lang]="editorData().language === 'telugu' ? 'te' : 'en'"
               [formField]="editorForm.author"
+              [attr.aria-invalid]="editorForm.author().touched() && editorForm.author().invalid()"
               (input)="updateMetadata('author', $event)"
               (keydown)="onMetadataKeydown($event)"
               (focus)="onMetadataFocus('author', $event)"
@@ -169,6 +185,7 @@
               type="text"
               [attr.lang]="editorData().language === 'telugu' ? 'te' : 'en'"
               [formField]="editorForm.tags"
+              [attr.aria-invalid]="editorForm.tags().touched() && editorForm.tags().invalid()"
               (input)="updateMetadata('tags', $event)"
               (keydown)="onMetadataKeydown($event)"
               (focus)="onMetadataFocus('tags', $event)"
@@ -233,197 +250,230 @@
       animate.enter="modal-panel-enter"
       animate.leave="modal-panel-leave"
     >
-      <button class="close-btn" (click)="onClose()" aria-label="Close dialog">&times;</button>
-
-      <div class="modal-header">
-        <div
-          class="modal-avatar"
-          [style.background-color]="avatarColor(q.author)"
+      <button type="button" class="close-btn" (click)="onClose()" aria-label="Close dialog">
+        <svg
+          width="20"
+          height="20"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-linecap="round"
+          stroke-width="2"
           aria-hidden="true"
+          focusable="false"
         >
-          {{ authorInitial(q.author) }}
-        </div>
-        <div>
-          <h2 id="quote-title" class="modal-author">{{ q.title || q.author }}</h2>
-          @if (q.dateAdded) {
-            <span class="modal-date"
-              >{{ q.language === 'telugu' ? 'తెలుగు' : 'English' }} · Added on
-              {{ q.dateAdded }}</span
-            >
-          }
-        </div>
-      </div>
+          <path d="m18 6-12 12M6 6l12 12"></path>
+        </svg>
+      </button>
 
-      <blockquote class="modal-quote">“{{ q.content }}”</blockquote>
-
-      <div class="modal-tags">
-        @for (tag of q.tags; track tag) {
-          <span class="tag-chip">{{ tag }}</span>
-        }
-      </div>
-
-      <section class="comments-panel" aria-labelledby="comments-heading">
-        <div class="comments-heading">
-          <h3 id="comments-heading">Comments</h3>
-          <div class="comments-tools">
-            <span>{{ comments().length }}</span>
-            @if (currentUser()?.role === 'admin') {
-              <button
-                type="button"
-                class="hidden-comments-toggle"
-                [class.active]="showHiddenComments()"
-                [attr.aria-pressed]="showHiddenComments()"
-                (click)="toggleHiddenComments()"
+      <div class="quote-detail-content">
+        <div class="modal-header">
+          <div
+            class="modal-avatar"
+            [style.background-color]="avatarColor(q.author)"
+            aria-hidden="true"
+          >
+            {{ authorInitial(q.author) }}
+          </div>
+          <div>
+            <h2 id="quote-title" class="modal-author">{{ q.title || q.author }}</h2>
+            @if (q.dateAdded) {
+              <span class="modal-date"
+                >{{ q.language === 'telugu' ? 'తెలుగు' : 'English' }} · Added on
+                {{ q.dateAdded }}</span
               >
-                {{ showHiddenComments() ? 'Showing hidden' : 'Hidden comments' }}
-              </button>
             }
           </div>
         </div>
 
-        @if (isAuthenticated()) {
-          <form class="comment-form" (submit)="submitComment($event)">
-            <div class="comment-language-selector" role="group" aria-label="Comment language">
-              <button
-                type="button"
-                [class.active]="commentLanguage() === 'english'"
-                [attr.aria-pressed]="commentLanguage() === 'english'"
-                (click)="setCommentLanguage('english')"
-              >
-                English
-              </button>
-              <button
-                type="button"
-                [class.active]="commentLanguage() === 'telugu'"
-                [attr.aria-pressed]="commentLanguage() === 'telugu'"
-                (click)="setCommentLanguage('telugu')"
-              >
-                తెలుగు
-              </button>
-            </div>
-            <div class="comment-input">
-              <textarea
-                #commentTextarea
-                [attr.aria-label]="commentLanguage() === 'telugu' ? 'మీ వ్యాఖ్య' : 'Add a comment'"
-                [formField]="commentForm"
-                (input)="onCommentInput($event)"
-                (keydown)="onCommentKeydown($event)"
-                (focus)="commentInputFocused.set(true)"
-                (blur)="commentInputFocused.set(false)"
-                [attr.lang]="commentLanguage() === 'telugu' ? 'te' : 'en'"
-                [placeholder]="
-                  commentLanguage() === 'telugu' ? 'మీ వ్యాఖ్యను రాయండి' : 'Add to the conversation'
-                "
-              ></textarea>
-              @if (commentInputFocused() && commentSuggestions().length) {
-                <div class="comment-suggestions" role="listbox" aria-label="Telugu suggestions">
-                  @for (
-                    suggestion of commentSuggestions();
-                    track suggestion.text;
-                    let index = $index
-                  ) {
-                    <button
-                      type="button"
-                      class="comment-suggestion"
-                      [class.selected]="index === selectedCommentSuggestionIndex()"
-                      [attr.aria-selected]="index === selectedCommentSuggestionIndex()"
-                      (mousedown)="$event.preventDefault(); selectCommentSuggestion(index)"
-                    >
-                      <span>{{ suggestion.text }}</span>
-                      @if (index === selectedCommentSuggestionIndex()) {
-                        <span class="comment-suggestion-hint">Tab</span>
-                      }
-                    </button>
-                  }
-                </div>
-              }
-            </div>
-            <button
-              type="submit"
-              [disabled]="isPostingComment() || commentForm().invalid() || !commentDraft().trim()"
-            >
-              {{
-                isPostingComment()
-                  ? 'Posting…'
-                  : commentLanguage() === 'telugu'
-                    ? 'వ్యాఖ్య'
-                    : 'Save comment'
-              }}
-            </button>
-          </form>
-        } @else {
-          <p class="comment-signin">
-            <button type="button" (click)="signIn()">Sign in</button> to add a comment.
-          </p>
-        }
+        <blockquote class="modal-quote">“{{ q.content }}”</blockquote>
 
-        <div class="comments-content" aria-live="polite">
-          @if (isLoadingComments()) {
-            <p class="comments-empty">Loading comments…</p>
-          } @else if (comments().length === 0) {
-            <p class="comments-empty">No comments yet.</p>
-          } @else {
-            <div class="comment-list">
-              @for (comment of comments(); track comment._id) {
-                <article class="comment-item">
-                  <div class="comment-byline">
-                    <strong>{{ commentAuthor(comment) }}</strong>
-                    <span class="comment-language-badge">{{
-                      comment.language === 'telugu' ? 'తెలుగు' : 'English'
-                    }}</span>
-                    <time>{{ comment.createdAt | date: 'mediumDate' }}</time>
-                  </div>
-                  @if (editingCommentId() === comment._id) {
-                    <form class="comment-edit-form" (submit)="saveComment(comment, $event)">
-                      <textarea
-                        [formField]="commentEditForm"
-                        aria-label="Edit comment"
-                      ></textarea>
-                      <div class="comment-edit-actions">
-                        <button
-                          type="submit"
-                          [disabled]="
-                            isSavingComment() ||
-                            commentEditForm().invalid() ||
-                            !commentEditDraft().trim()
-                          "
-                        >
-                          {{ isSavingComment() ? 'Saving…' : 'Save changes' }}
-                        </button>
-                        <button
-                          type="button"
-                          (click)="cancelEditComment()"
-                          [disabled]="isSavingComment()"
-                        >
-                          Cancel
-                        </button>
-                      </div>
-                    </form>
-                  } @else {
-                    <p>{{ comment.body }}</p>
-                    @if (canManageComment(comment)) {
-                      <div class="comment-actions">
-                        <button type="button" (click)="startEditComment(comment)">Edit</button>
-                        <button type="button" (click)="deleteComment(comment)">Delete</button>
-                        @if (currentUser()?.role === 'admin') {
-                          <button
-                            type="button"
-                            (click)="
-                              moderateComment(comment, showHiddenComments() ? 'visible' : 'hidden')
-                            "
-                          >
-                            {{ showHiddenComments() ? 'Restore' : 'Hide' }}
-                          </button>
-                        }
-                      </div>
-                    }
-                  }
-                </article>
-              }
-            </div>
+        <div class="modal-tags">
+          @for (tag of q.tags; track tag) {
+            <span class="tag-chip">{{ tag }}</span>
           }
         </div>
-      </section>
+
+        <section class="comments-panel" aria-labelledby="comments-heading">
+          <div class="comments-heading">
+            <h3 id="comments-heading" tabindex="-1">Comments ({{ comments().length }})</h3>
+            <div class="comments-tools">
+              @if (
+                currentUser()?.role === 'admin' && (hasHiddenComments() || showHiddenComments())
+              ) {
+                <button
+                  type="button"
+                  class="hidden-comments-toggle"
+                  [class.active]="showHiddenComments()"
+                  [attr.aria-pressed]="showHiddenComments()"
+                  (click)="toggleHiddenComments()"
+                >
+                  {{ showHiddenComments() ? 'Show visible comments' : 'Show hidden comments' }}
+                </button>
+              }
+            </div>
+          </div>
+
+          @if (isAuthenticated()) {
+            <form class="comment-form" (submit)="submitComment($event)">
+              <div class="comment-language-selector" role="group" aria-label="Comment language">
+                <button
+                  type="button"
+                  [class.active]="commentLanguage() === 'english'"
+                  [attr.aria-pressed]="commentLanguage() === 'english'"
+                  (click)="setCommentLanguage('english')"
+                >
+                  English
+                </button>
+                <button
+                  type="button"
+                  [class.active]="commentLanguage() === 'telugu'"
+                  [attr.aria-pressed]="commentLanguage() === 'telugu'"
+                  (click)="setCommentLanguage('telugu')"
+                >
+                  తెలుగు
+                </button>
+              </div>
+              <div class="comment-input">
+                <textarea
+                  #commentTextarea
+                  [attr.aria-label]="
+                    commentLanguage() === 'telugu' ? 'మీ వ్యాఖ్య' : 'Add a comment'
+                  "
+                  [formField]="commentForm"
+                  (input)="onCommentInput($event)"
+                  (keydown)="onCommentKeydown($event)"
+                  (focus)="commentInputFocused.set(true)"
+                  (blur)="commentInputFocused.set(false)"
+                  [attr.lang]="commentLanguage() === 'telugu' ? 'te' : 'en'"
+                  [placeholder]="
+                    commentLanguage() === 'telugu'
+                      ? 'మీ వ్యాఖ్యను రాయండి'
+                      : 'Add to the conversation'
+                  "
+                ></textarea>
+                @if (commentInputFocused() && commentSuggestions().length) {
+                  <div class="comment-suggestions" role="listbox" aria-label="Telugu suggestions">
+                    @for (
+                      suggestion of commentSuggestions();
+                      track suggestion.text;
+                      let index = $index
+                    ) {
+                      <button
+                        type="button"
+                        class="comment-suggestion"
+                        [class.selected]="index === selectedCommentSuggestionIndex()"
+                        [attr.aria-selected]="index === selectedCommentSuggestionIndex()"
+                        (mousedown)="$event.preventDefault(); selectCommentSuggestion(index)"
+                      >
+                        <span>{{ suggestion.text }}</span>
+                        @if (index === selectedCommentSuggestionIndex()) {
+                          <span class="comment-suggestion-hint">Tab</span>
+                        }
+                      </button>
+                    }
+                  </div>
+                }
+              </div>
+              <button
+                type="submit"
+                [disabled]="
+                  isPostingComment() || commentForm().invalid() || !commentDraft().trim()
+                "
+              >
+                {{
+                  isPostingComment()
+                    ? 'Posting…'
+                    : commentLanguage() === 'telugu'
+                      ? 'వ్యాఖ్య'
+                      : 'Save comment'
+                }}
+              </button>
+            </form>
+          } @else {
+            <p class="comment-signin">
+              <button type="button" (click)="signIn()">Sign in</button> to add a comment.
+            </p>
+          }
+
+          <div class="comments-content" aria-live="polite">
+            @if (isLoadingComments()) {
+              <p class="comments-empty">Loading comments…</p>
+            } @else if (comments().length === 0) {
+              <p class="comments-empty">
+                {{ showHiddenComments() ? 'No hidden comments.' : 'No visible comments yet.' }}
+              </p>
+            } @else {
+              <div class="comment-list">
+                @for (comment of comments(); track comment._id) {
+                  <article class="comment-item">
+                    <div class="comment-byline">
+                      <strong>{{ commentAuthor(comment) }}</strong>
+                      <span class="comment-language-badge">{{
+                        comment.language === 'telugu' ? 'తెలుగు' : 'English'
+                      }}</span>
+                      <time>{{ comment.createdAt | date: 'mediumDate' }}</time>
+                    </div>
+                    @if (editingCommentId() === comment._id) {
+                      <form class="comment-edit-form" (submit)="saveComment(comment, $event)">
+                        <textarea
+                          [formField]="commentEditForm"
+                          aria-label="Edit comment"
+                        ></textarea>
+                        <div class="comment-edit-actions">
+                          <button
+                            type="submit"
+                            [disabled]="
+                              isSavingComment() ||
+                              commentEditForm().invalid() ||
+                              !commentEditDraft().trim()
+                            "
+                          >
+                            {{ isSavingComment() ? 'Saving…' : 'Save changes' }}
+                          </button>
+                          <button
+                            type="button"
+                            (click)="cancelEditComment()"
+                            [disabled]="isSavingComment()"
+                          >
+                            Cancel
+                          </button>
+                        </div>
+                      </form>
+                    } @else {
+                      <p>{{ comment.body }}</p>
+                      @if (canManageComment(comment)) {
+                        <div class="comment-actions">
+                          <button type="button" (click)="startEditComment(comment)">Edit</button>
+                          <button
+                            type="button"
+                            (click)="deleteComment(comment, $event)"
+                          >
+                            Delete
+                          </button>
+                          @if (currentUser()?.role === 'admin') {
+                            <button
+                              type="button"
+                              (click="
+                                moderateComment(
+                                  comment,
+                                  showHiddenComments() ? 'visible' : 'hidden'
+                                )
+                              "
+                            >
+                              {{ showHiddenComments() ? 'Restore' : 'Hide' }}
+                            </button>
+                          }
+                        </div>
+                      }
+                    }
+                  </article>
+                }
+              </div>
+            }
+          </div>
+        </section>
+      </div>
 
       <div class="modal-actions">
         <button type="button" class="action-btn copy" (click)="onCopy()">
@@ -446,5 +496,53 @@
         <button type="button" class="action-btn close" (click)="onClose()">Close</button>
       </div>
     </div>
+
+    @if (pendingCommentDeletion()) {
+      <div class="delete-confirm-backdrop">
+        <section
+          class="modal-card delete-confirm-dialog"
+          role="alertdialog"
+          aria-modal="true"
+          aria-labelledby="delete-comment-title"
+          aria-describedby="delete-comment-description"
+          (click)="$event.stopPropagation()"
+        >
+          <div class="delete-confirm-icon" aria-hidden="true">
+            <svg
+              width="24"
+              height="24"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="1.8"
+            >
+              <path d="M3 6h18M8 6V4h8v2m3 0-1 14H6L5 6m4 4v6m6-6v6"></path>
+            </svg>
+          </div>
+          <h2 id="delete-comment-title">Delete this comment?</h2>
+          <p id="delete-comment-description">
+            This comment will be permanently deleted. This action cannot be undone.
+          </p>
+          <div class="delete-confirm-actions">
+            <button
+              type="button"
+              class="action-btn secondary delete-confirm-cancel"
+              (click)="cancelDeleteComment()"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              class="action-btn danger"
+              (click)="confirmDeleteComment()"
+            >
+              Delete
+            </button>
+          </div>
+        </section>
+      </div>
+    }
   </div>
 }

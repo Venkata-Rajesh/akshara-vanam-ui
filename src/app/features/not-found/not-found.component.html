@@ -1,24 +1,56 @@
 <main class="not-found-wrapper">
-  <div class="sky">
-    <div class="cloud cloud1"></div>
-    <div class="cloud cloud2"></div>
-    <div class="cloud cloud3"></div>
-  </div>
+  <div class="garden-glow garden-glow-one" aria-hidden="true"></div>
+  <div class="garden-glow garden-glow-two" aria-hidden="true"></div>
 
-  <div class="scene">
-    <h1 class="breaking-404">
-      <span>4</span>
-      <span>0</span>
-      <span>4</span>
-    </h1>
-    <p class="message">Looks like this page just vanished into deep space!</p>
-    <button type="button" class="btn-home" (click)="goHome()">🚀 Take Me Back</button>
-
-    <div class="astronaut">
-      <div class="helmet"></div>
-      <div class="body"></div>
-      <div class="legs"></div>
-      <div class="arms"></div>
+  <section class="scene" aria-labelledby="not-found-title">
+    <div class="not-found-copy">
+      <p class="not-found-kicker"><span aria-hidden="true">✦</span> అక్షర వనం <span>· 404</span></p>
+      <p class="not-found-code">PAGE NOT FOUND</p>
+      <h1 id="not-found-title">ఈ పుట దారి తప్పింది</h1>
+      <p class="message">
+        మీరు వెతికిన పేజీ అక్షరాల తోటలో కనిపించడం లేదు. భావాల సేకరణకు తిరిగి వెళ్లి మరో ప్రయాణం
+        మొదలుపెడదాం.
+      </p>
+      <button type="button" class="btn-home" (click)="goHome()">
+        <span>కవితల తోటకు తిరిగి వెళ్దాం</span>
+        <svg
+          width="18"
+          height="18"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          aria-hidden="true"
+        >
+          <path d="M5 12h14"></path>
+          <path d="m13 6 6 6-6 6"></path>
+        </svg>
+      </button>
+      <p class="not-found-note">
+        <span aria-hidden="true">“</span>
+        ప్రతి దారిలో ఒక కొత్త పద్యం దాగి ఉంటుంది.
+      </p>
     </div>
-  </div>
+
+    <div class="not-found-art" aria-hidden="true">
+      <svg viewBox="0 0 480 360" role="presentation">
+        <ellipse class="art-shadow" cx="240" cy="298" rx="150" ry="18"></ellipse>
+        <circle class="art-orbit" cx="240" cy="176" r="132"></circle>
+        <text class="art-number" x="240" y="92" text-anchor="middle">404</text>
+        <path class="book-page book-page-left" d="M74 139c47-21 99-17 166 16v130c-67-31-119-35-166-16z"></path>
+        <path class="book-page book-page-right" d="M406 139c-47-21-99-17-166 16v130c67-31 119-35 166-16z"></path>
+        <path class="book-spine" d="M240 155v130"></path>
+        <path class="page-line" d="M105 181c35-11 71-7 104 5M105 208c34-10 69-5 104 8M105 236c33-9 68-4 104 9"></path>
+        <path class="page-line" d="M375 181c-35-11-71-7-104 5M375 208c-34-10-69-5-104 8M375 236c-33-9-68-4-104 9"></path>
+        <path class="leaf-stem" d="M241 174c-2-49-24-80-64-103"></path>
+        <path class="art-leaf art-leaf-one" d="M179 74c-31-1-51-17-57-47 31 1 50 17 57 47z"></path>
+        <path class="art-leaf art-leaf-two" d="M189 94c1-30 17-49 47-56-1 30-17 49-47 56z"></path>
+        <path class="art-leaf art-leaf-three" d="M207 120c-28-3-45-19-50-47 28 3 45 19 50 47z"></path>
+        <path class="leaf-vein" d="m179 74-43-39m10 31 15-1m28 29 40-48m-32 38 1-15m-4 40-33-33"></path>
+        <circle class="art-spark art-spark-one" cx="100" cy="116" r="5"></circle>
+        <circle class="art-spark art-spark-two" cx="380" cy="115" r="4"></circle>
+        <circle class="art-spark art-spark-three" cx="350" cy="83" r="3"></circle>
+      </svg>
+    </div>
+  </section>
 </main>

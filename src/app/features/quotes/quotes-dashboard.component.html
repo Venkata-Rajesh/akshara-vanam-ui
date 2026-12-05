@@ -90,7 +90,7 @@
           <span>Sign Out</span>
         </button>
       } @else {
-        <button type="button" class="logout-btn" (click)="openSignIn()">Sign In</button>
+        <button type="button" class="logout-btn sign-in-btn" (click)="openSignIn()">Sign In</button>
       }
     </div>
   </header>
@@ -100,7 +100,10 @@
     <section class="literary-hero" aria-labelledby="hero-title">
       <div class="hero-copy">
         <p class="eyebrow">తెలుగు భాషా వైభవం</p>
-        <h2 id="hero-title">పదం నుంచి<br /><em>పద్యానికి</em></h2>
+        <h2 id="hero-title">
+          <span class="hero-title-line">పదం నుంచి</span>
+          <span class="hero-title-line"><em>పద్యానికి</em></span>
+        </h2>
         <p class="hero-description">
           మనసులో మెదిలిన భావానికి అందమైన తెలుగు అక్షరరూపం ఇవ్వండి. చదవండి, రాయండి, పంచుకోండి.
         </p>
@@ -131,64 +134,68 @@
           </figure>
         }
         <div class="verse-footer">
-          <div class="verse-controls" aria-label="Featured quote controls">
+          <div class="verse-controls" role="group" aria-label="Featured quote controls">
             <button
               type="button"
-              class="verse-control"
+              class="verse-control verse-previous"
               (click)="showPreviousVoice()"
               aria-label="Previous quote"
             >
               ←
             </button>
-            @for (voice of featuredVoices; track voice.poet; let index = $index) {
+            <div class="voice-indicators" role="group" aria-label="Choose featured quote">
+              @for (voice of featuredVoices; track voice.poet; let index = $index) {
+                <button
+                  type="button"
+                  class="voice-dot"
+                  [class.active]="activeVoiceIndex() === index"
+                  (click)="selectVoice(index)"
+                  [attr.aria-label]="'Show quote by ' + voice.poet"
+                  [attr.aria-pressed]="activeVoiceIndex() === index"
+                ></button>
+              }
+            </div>
+            <div class="verse-navigation-controls">
               <button
                 type="button"
-                class="voice-dot"
-                [class.active]="activeVoiceIndex() === index"
-                (click)="selectVoice(index)"
-                [attr.aria-label]="'Show quote by ' + voice.poet"
-                [attr.aria-pressed]="activeVoiceIndex() === index"
-              ></button>
-            }
-            <button
-              type="button"
-              class="verse-control"
-              (click)="toggleVoiceRotation()"
-              [attr.aria-label]="
-                isVoiceRotationPaused() ? 'Resume quote rotation' : 'Pause quote rotation'
-              "
-              [attr.aria-pressed]="isVoiceRotationPaused()"
-            >
-              @if (isVoiceRotationPaused()) {
-                <svg
-                  width="12"
-                  height="12"
-                  viewBox="0 0 12 12"
-                  fill="currentColor"
-                  aria-hidden="true"
-                >
-                  <path d="M3 1.5v9l7-4.5z"></path>
-                </svg>
-              } @else {
-                <svg
-                  width="12"
-                  height="12"
-                  viewBox="0 0 12 12"
-                  fill="currentColor"
-                  aria-hidden="true"
-                >
-                  <path d="M2 1.5h3v9H2zm5 0h3v9H7z"></path>
-                </svg>
-              }
-            </button>
-            <button
-              type="button"
-              class="verse-control"
-              (click)="showNextVoice()"
-              aria-label="Next quote"
-            >
-              →
-            </button>
+                class="verse-control"
+                (click)="toggleVoiceRotation()"
+                [attr.aria-label]="
+                  isVoiceRotationPaused() ? 'Resume quote rotation' : 'Pause quote rotation'
+                "
+                [attr.aria-pressed]="isVoiceRotationPaused()"
+              >
+                @if (isVoiceRotationPaused()) {
+                  <svg
+                    width="12"
+                    height="12"
+                    viewBox="0 0 12 12"
+                    fill="currentColor"
+                    aria-hidden="true"
+                  >
+                    <path d="M3 1.5v9l7-4.5z"></path>
+                  </svg>
+                } @else {
+                  <svg
+                    width="12"
+                    height="12"
+                    viewBox="0 0 12 12"
+                    fill="currentColor"
+                    aria-hidden="true"
+                  >
+                    <path d="M2 1.5h3v9H2zm5 0h3v9H7z"></path>
+                  </svg>
+                }
+              </button>
+              <button
+                type="button"
+                class="verse-control"
+                (click)="showNextVoice()"
+                aria-label="Next quote"
+              >
+                →
+              </button>
+            </div>
           </div>
         </div>
       </div>
@@ -207,7 +214,18 @@
             (click)="toggleReviewQueue()"
             aria-label="Close review queue"
           >
-            &times;
+            <svg
+              width="16"
+              height="16"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              aria-hidden="true"
+            >
+              <path d="m18 6-12 12M6 6l12 12"></path>
+            </svg>
           </button>
         </div>
         @if (pendingQuotes().length === 0) {
@@ -276,11 +294,12 @@
       </button>
 
       <div class="editor-tools-group">
-        <div class="language-toggle" aria-label="Poetry language filter">
+        <div class="language-toggle" role="group" aria-label="Poetry language filter">
           <button
             type="button"
             class="language-btn"
             [class.active]="selectedPoetryLanguage() === 'all'"
+            [attr.aria-pressed]="selectedPoetryLanguage() === 'all'"
             (click)="setLanguageFilter('all')"
           >
             అన్నీ
@@ -289,6 +308,7 @@
             type="button"
             class="language-btn"
             [class.active]="selectedPoetryLanguage() === 'english'"
+            [attr.aria-pressed]="selectedPoetryLanguage() === 'english'"
             (click)="setLanguageFilter('english')"
           >
             English
@@ -297,6 +317,7 @@
             type="button"
             class="language-btn"
             [class.active]="selectedPoetryLanguage() === 'telugu'"
+            [attr.aria-pressed]="selectedPoetryLanguage() === 'telugu'"
             (click)="setLanguageFilter('telugu')"
           >
             తెలుగు
@@ -368,21 +389,29 @@
           </svg>
           <input
             type="text"
+            aria-label="Search poems, authors, or themes"
             [value]="searchQuery()"
             (input)="updateSearchQuery($event)"
             placeholder="రచన, రచయిత లేదా భావం కోసం వెతకండి..."
           />
           @if (searchQuery()) {
-            <button type="button" class="clear-btn" (click)="searchQuery.set('')">&times;</button>
+            <button
+              type="button"
+              class="clear-btn"
+              (click)="searchQuery.set('')"
+              aria-label="Clear search"
+              >&times;</button
+            >
           }
         </div>
       </div>
 
-      <div class="layout-toggle">
+      <div class="layout-toggle" role="group" aria-label="Quote view">
         <button
           type="button"
           class="layout-btn"
           [class.active]="layoutMode() === 'grid'"
+          [attr.aria-pressed]="layoutMode() === 'grid'"
           (click)="setLayout('grid')"
           title="Grid View"
         >
@@ -405,6 +434,7 @@
           type="button"
           class="layout-btn"
           [class.active]="layoutMode() === 'list'"
+          [attr.aria-pressed]="layoutMode() === 'list'"
           (click)="setLayout('list')"
           title="List View"
         >
@@ -430,11 +460,12 @@
 
     <!-- Tag Filter Pills -->
     @if (uniqueTags().length > 0) {
-      <nav class="tags-bar">
+      <nav class="tags-bar" aria-label="Filter quotes by theme">
         <button
           type="button"
           class="tag-pill"
           [class.active]="!selectedTag()"
+          [attr.aria-pressed]="!selectedTag()"
           (click)="selectedTag.set(null)"
         >
           అన్ని రచనలు
@@ -445,6 +476,7 @@
             class="tag-pill"
             [style.--item-index]="idx"
             [class.active]="selectedTag() === tag"
+            [attr.aria-pressed]="selectedTag() === tag"
             (click)="toggleTag(tag)"
           >
             #{{ tag }}
@@ -484,7 +516,7 @@
       >
         @for (quote of filteredQuotes(); track quote._id; let idx = $index) {
           <app-quote-card
-            [style.--item-index]="idx"
+            [style.animation-delay]="(idx < 5 ? idx * 45 : 225) + 'ms'"
             [quote]="quote"
             [isAuthenticated]="isAuthenticated()"
             [showManagementActions]="canManageQuote(quote)"
@@ -492,7 +524,7 @@
             (selectQuote)="openQuoteModal($event)"
             (copyQuote)="copyQuote($event)"
             (editQuote)="openEditQuote($event)"
-            (deleteQuote)="deleteQuote($event)"
+            (deleteQuote)="deleteQuote($event.quote, $event.trigger)"
             (reactionChange)="setReaction(quote._id, $event)"
           />
         }
@@ -512,4 +544,53 @@
     (closeModal)="closeQuoteModal()"
     (saveQuote)="saveQuote($event)"
   />
+
+  @if (pendingQuoteDeletion(); as quote) {
+    <div
+      class="modal-backdrop delete-confirm-backdrop quote-delete-confirm-backdrop"
+      (click)="onQuoteDeleteDialogClick($event)"
+    >
+      <section
+        #deleteQuoteDialog
+        class="modal-card delete-confirm-dialog"
+        role="alertdialog"
+        aria-modal="true"
+        aria-labelledby="delete-quote-title"
+        aria-describedby="delete-quote-description"
+        (keydown)="onQuoteDeleteDialogKeydown($event)"
+        (click)="$event.stopPropagation()"
+      >
+        <div class="delete-confirm-icon" aria-hidden="true">
+          <svg
+            width="24"
+            height="24"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            stroke-width="1.8"
+          >
+            <path d="M3 6h18M8 6V4h8v2m3 0-1 14H6L5 6m4 4v6m6-6v6"></path>
+          </svg>
+        </div>
+        <h2 id="delete-quote-title">Delete this quote?</h2>
+        <p id="delete-quote-description">
+          The quote by {{ quote.author }} will be removed. You can undo this for a few seconds.
+        </p>
+        <div class="delete-confirm-actions">
+          <button
+            type="button"
+            class="action-btn secondary delete-confirm-cancel"
+            (click)="cancelQuoteDeletion()"
+          >
+            Cancel
+          </button>
+          <button type="button" class="action-btn danger" (click)="confirmQuoteDeletion()">
+            Delete
+          </button>
+        </div>
+      </section>
+    </div>
+  }
 </div>
