@@ -2,7 +2,6 @@ import { TestBed } from '@angular/core/testing';
 import {
   ActivatedRouteSnapshot,
   CanActivateFn,
-  Router,
   RouterStateSnapshot,
   UrlTree,
 } from '@angular/router';
@@ -13,7 +12,6 @@ import { AuthService } from './auth.service';
 
 describe('Auth Guards', () => {
   let authService: AuthService;
-  let router: Router;
 
   const mockRoute = {} as ActivatedRouteSnapshot;
   const mockState = { url: '/quotes' } as RouterStateSnapshot;
@@ -30,7 +28,6 @@ describe('Auth Guards', () => {
       providers: [AuthService, provideHttpClient(), provideRouter([])],
     });
     authService = TestBed.inject(AuthService);
-    router = TestBed.inject(Router);
   });
 
   afterEach(() => {
