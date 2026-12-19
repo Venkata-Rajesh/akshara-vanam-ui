@@ -7,7 +7,7 @@ export class ToastService {
   readonly toasts = this._toasts.asReadonly();
 
   private counter = 0;
-  private readonly activeTimers = new Map<number, any>();
+  private readonly activeTimers = new Map<number, ReturnType<typeof setTimeout>>();
 
   showMessage(
     message: string,

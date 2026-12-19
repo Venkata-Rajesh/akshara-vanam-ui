@@ -48,6 +48,12 @@ export interface CommentPage {
   meta: Record<string, unknown>;
 }
 
+function asRecord(value: unknown): Record<string, unknown> | undefined {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : undefined;
+}
+
 @Service()
 export class ApiService {
   private readonly http = inject(HttpClient);
@@ -191,30 +197,64 @@ export class ApiService {
       .pipe(map((res) => res.data));
   }
 
-  private normalizeQuote(item: any): Quote {
-    const language = item.language === 'telugu' ? 'telugu' : 'english';
+  private normalizeQuote(item: unknown): Quote {
+    const quote = asRecord(item) ?? {};
+    const content =
+      (typeof quote['content'] === 'string' && quote['content']) ||
+      (typeof quote['quote'] === 'string' && quote['quote']) ||
+      (typeof quote['q'] === 'string' && quote['q']) ||
+      (typeof quote['text'] === 'string' && quote['text']) ||
+      '';
+    const tags = Array.isArray(quote['tags'])
+      ? quote['tags'].filter((tag): tag is string => typeof tag === 'string')
+      : typeof quote['tags'] === 'string'
+        ? quote['tags'].split(',').map((tag) => tag.trim())
+        : ['General'];
+    const creator = asRecord(quote['createdBy']);
+    const creatorId = creator ? (creator['_id'] ?? creator['id']) : quote['createdBy'];
+    const createdBy =
+      typeof creatorId === 'string' || typeof creatorId === 'number'
+        ? String(creatorId)
+        : undefined;
+    const dateAdded =
+      (typeof quote['dateAdded'] === 'string' && quote['dateAdded']) ||
+      (typeof quote['dateModified'] === 'string' && quote['dateModified']) ||
+      new Date().toISOString().slice(0, 10);
+
     return {
-      _id: item._id || item.id || Math.random().toString(36).substring(2, 9),
-      title: item.title || item.poemTitle || '',
-      author: item.author || item.a || 'Unknown',
-      content: item.content || item.quote || item.q || item.text || '',
-      tags: Array.isArray(item.tags)
-        ? item.tags
-        : typeof item.tags === 'string'
-          ? item.tags.split(',').map((t: string) => t.trim())
-          : ['General'],
-      language,
-      transliterationMode: item.transliterationMode === 'roman' ? 'roman' : 'native',
-      dateAdded: item.dateAdded || item.dateModified || new Date().toISOString().split('T')[0],
-      length: item.length || (item.content ? item.content.length : 0),
-      createdBy:
-        typeof item.createdBy === 'object'
-          ? item.createdBy?._id?.toString() || item.createdBy?.id?.toString()
-          : item.createdBy?.toString(),
-      likesCount: item.likesCount ?? 0,
-      dislikesCount: item.dislikesCount ?? 0,
-      userReaction: item.userReaction ?? null,
-      status: item.status || 'published',
+      _id:
+        (typeof quote['_id'] === 'string' && quote['_id']) ||
+        (typeof quote['id'] === 'string' && quote['id']) ||
+        Math.random().toString(36).substring(2, 9),
+      title:
+        (typeof quote['title'] === 'string' && quote['title']) ||
+        (typeof quote['poemTitle'] === 'string' && quote['poemTitle']) ||
+        '',
+      author:
+        (typeof quote['author'] === 'string' && quote['author']) ||
+        (typeof quote['a'] === 'string' && quote['a']) ||
+        'Unknown',
+      content,
+      tags,
+      language: quote['language'] === 'telugu' ? 'telugu' : 'english',
+      transliterationMode: quote['transliterationMode'] === 'roman' ? 'roman' : 'native',
+      dateAdded,
+      length:
+        (typeof quote['length'] === 'number' && quote['length']) ||
+        content.length,
+      createdBy,
+      likesCount: typeof quote['likesCount'] === 'number' ? quote['likesCount'] : 0,
+      dislikesCount: typeof quote['dislikesCount'] === 'number' ? quote['dislikesCount'] : 0,
+      userReaction:
+        quote['userReaction'] === 'like' || quote['userReaction'] === 'dislike'
+          ? quote['userReaction']
+          : null,
+      status:
+        quote['status'] === 'pending' ||
+        quote['status'] === 'rejected' ||
+        quote['status'] === 'published'
+          ? quote['status']
+          : 'published',
     };
   }
 }

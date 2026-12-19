@@ -1,5 +1,13 @@
 import { Akshara, Consonant, Phoneme, Vowel } from '../types';
 
+type ModifierPhoneme = Extract<Phoneme, { type: 'anusvara' | 'visarga' | 'virama' }>;
+
+function isModifier(phoneme: Phoneme): phoneme is ModifierPhoneme {
+  return (
+    phoneme.type === 'anusvara' || phoneme.type === 'visarga' || phoneme.type === 'virama'
+  );
+}
+
 export function phonemesToAksharas(phonemes: Phoneme[]): Akshara[] {
   const result: Akshara[] = [];
   let index = 0;
@@ -8,13 +16,9 @@ export function phonemesToAksharas(phonemes: Phoneme[]): Akshara[] {
     if (current.type === 'vowel') {
       const akshara: Akshara = { consonants: [], vowel: current.value };
       index++;
-      if (
-        index < phonemes.length &&
-        (phonemes[index].type === 'anusvara' ||
-          phonemes[index].type === 'visarga' ||
-          phonemes[index].type === 'virama')
-      ) {
-        akshara.modifier = phonemes[index].type as any;
+      const modifier = phonemes[index];
+      if (modifier && isModifier(modifier)) {
+        akshara.modifier = modifier.type;
         index++;
       }
       result.push(akshara);
@@ -42,13 +46,9 @@ export function phonemesToAksharas(phonemes: Phoneme[]): Akshara[] {
     }
 
     let modifier: 'anusvara' | 'visarga' | 'virama' | undefined;
-    if (
-      index < phonemes.length &&
-      (phonemes[index].type === 'anusvara' ||
-        phonemes[index].type === 'visarga' ||
-        phonemes[index].type === 'virama')
-    ) {
-      modifier = phonemes[index].type as any;
+    const possibleModifier = phonemes[index];
+    if (possibleModifier && isModifier(possibleModifier)) {
+      modifier = possibleModifier.type;
       index++;
     }
 
